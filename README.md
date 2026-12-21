@@ -14,10 +14,19 @@ Everything that runs ShopSphere on Amazon EKS. Argo CD deploys this repository; 
 
 Secrets (database passwords) are **not** in Git. Create them with kubectl as the guide shows.
 
-## Before you use it
+## Use it
 
-1. Create the S3 bucket and put its name in `shop/catalog-backup.yaml` (replace `shopsphere-backups-CHANGE-ME`).
-2. Using your own fork? Replace `avizway1` with your GitHub user name in `bootstrap/root-app.yaml` and `apps/*.yaml`.
-3. Create the two database Secrets with kubectl, then `kubectl apply -f bootstrap/`.
+```bash
+git clone https://github.com/avizway1/shopsphere-gitops.git
+cd shopsphere-gitops
+```
+
+Nothing needs editing. Argo CD reads this repository at `https://github.com/avizway1/shopsphere-gitops.git`, and the backup job writes to the S3 bucket `shopsphere-backups-<your AWS account ID>`, which you create in the guide's Lab 0.
+
+Working from your own fork? Replace the user name once, then commit and push:
+
+```bash
+grep -rl avizway1 apps bootstrap | xargs sed -i.bak "s#avizway1#<your-github-user>#g" && find . -name '*.bak' -delete
+```
 
 The full step-by-step guide is the **ShopSphere Capstone** (Aviz Academy).

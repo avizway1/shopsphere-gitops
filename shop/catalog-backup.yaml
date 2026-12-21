@@ -7,7 +7,7 @@ apiVersion: v1
 kind: ConfigMap
 metadata: {name: catalog-backup, namespace: shop}
 data:
-  BUCKET: shopsphere-backups-CHANGE-ME                  # your bucket name (step "Create the AWS resources")
+  BUCKET_PREFIX: shopsphere-backups                     # the bucket is shopsphere-backups-<your AWS account ID>
   AWS_REGION: ap-south-1
 ---
 apiVersion: batch/v1
@@ -50,7 +50,7 @@ spec:
           containers:                     # step 2: upload the file to S3
             - name: upload
               image: public.ecr.aws/aws-cli/aws-cli:2.27.50
-              command: ["sh", "-c", "aws s3 cp /backup/catalog.sql s3://$BUCKET/catalog/catalog-$(date +%Y-%m-%d-%H%M).sql"]
+              command: ["sh", "-c", "BUCKET=$BUCKET_PREFIX-$(aws sts get-caller-identity --query Account --output text) && aws s3 cp /backup/catalog.sql s3://$BUCKET/catalog/catalog-$(date +%Y-%m-%d-%H%M).sql"]
               envFrom: [{configMapRef: {name: catalog-backup}}]
               env:
                 - {name: HOME, value: /backup}     # the AWS CLI needs a writable home folder
