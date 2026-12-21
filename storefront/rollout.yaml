@@ -41,7 +41,7 @@ spec:
             - {name: http, containerPort: 8080}
           env:
             - name: RETAIL_UI_THEME
-              value: default                 # try: green, orange or teal
+              value: orange                 # try: green, orange or teal
             - name: JAVA_OPTS
               value: -XX:MaxRAMPercentage=75.0 -Djava.security.egd=file:/dev/urandom
           envFrom:
