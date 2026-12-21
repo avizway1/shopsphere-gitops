@@ -1,0 +1,35 @@
+# Shopping cart API (Java), data in an Amazon DynamoDB table, reached with EKS Pod Identity
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: shop-carts
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: public.ecr.aws/aws-containers
+    chart: retail-store-sample-cart-chart
+    targetRevision: 1.6.3
+    helm:
+      releaseName: carts
+      valuesObject:
+        fullnameOverride: carts
+        replicaCount: 2                                     # two copies, spread over two zones
+        resources: {requests: {cpu: 100m}}                  # small CPU request; memory stays as the chart sets it
+        podDisruptionBudget: {enabled: true, minAvailable: 1, maxUnavailable: 0}   # this chart skips a 0, so only minAvailable is used
+        topologySpreadConstraints:
+          - maxSkew: 1
+            topologyKey: topology.kubernetes.io/zone
+            whenUnsatisfiable: ScheduleAnyway
+            labelSelector:
+              matchLabels: {app.kubernetes.io/instance: carts, app.kubernetes.io/component: service}
+        configMap: {create: false, name: carts-config}    # our own ConfigMap, in shop/carts-config.yaml
+        serviceAccount: {create: true, name: carts}       # the Pod Identity association points at this name
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: shop
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+    retry:
+      limit: 10
+      backoff: {duration: 20s, factor: 2, maxDuration: 3m}

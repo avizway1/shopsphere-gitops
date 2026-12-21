@@ -1,0 +1,8 @@
+# During node maintenance, always keep at least one UI Pod serving shoppers
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: {name: ui}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: {app: ui}

@@ -1,0 +1,17 @@
+# The only Application you create by hand. It watches apps/ and creates every other Application.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: shopsphere
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/avizway1/shopsphere-gitops.git
+    targetRevision: main
+    path: apps
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}

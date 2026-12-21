@@ -1,0 +1,20 @@
+# Owner: platform team: namespaces, quotas, RBAC, storage
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: foundation
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/avizway1/shopsphere-gitops.git
+    targetRevision: main
+    path: foundation
+  destination:
+    server: https://kubernetes.default.svc
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+    syncOptions: [SkipDryRunOnMissingResource=true]   # CRDs (Rollout, PodMonitor) may arrive a moment later
+    retry:
+      limit: 10
+      backoff: {duration: 20s, factor: 2, maxDuration: 3m}

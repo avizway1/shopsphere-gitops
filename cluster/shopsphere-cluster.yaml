@@ -1,0 +1,73 @@
+# ShopSphere production cluster: everything about the cluster, in one file
+apiVersion: eksctl.io/v1alpha5
+kind: ClusterConfig
+metadata:
+  name: shopsphere
+  region: ap-south-1
+  version: "1.35"
+  tags:
+    project: shopsphere
+    environment: capstone
+
+availabilityZones: ["ap-south-1a", "ap-south-1b"]
+
+iam:
+  withOIDC: true
+  # IAM for Pods, with EKS Pod Identity: no access keys anywhere
+  podIdentityAssociations:
+    - namespace: kube-system
+      serviceAccountName: aws-load-balancer-controller
+      createServiceAccount: true
+      wellKnownPolicies:
+        awsLoadBalancerController: true
+    - namespace: kube-system
+      serviceAccountName: cluster-autoscaler
+      createServiceAccount: true
+      wellKnownPolicies:
+        autoScaler: true
+    - namespace: shop                     # the carts service reads/writes its DynamoDB table
+      serviceAccountName: carts
+      permissionPolicy:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: ["dynamodb:*"]
+            Resource:
+              - "arn:aws:dynamodb:ap-south-1:*:table/shopsphere-carts"
+              - "arn:aws:dynamodb:ap-south-1:*:table/shopsphere-carts/index/*"
+    - namespace: shop                     # the nightly backup job uploads to S3
+      serviceAccountName: catalog-backup
+      permissionPolicy:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: ["s3:PutObject", "s3:ListBucket"]
+            Resource:
+              - "arn:aws:s3:::shopsphere-backups-*"
+              - "arn:aws:s3:::shopsphere-backups-*/*"
+
+addons:
+  - name: vpc-cni
+    configurationValues: '{"enableNetworkPolicy": "true"}'   # turn on NetworkPolicy enforcement
+  - name: coredns
+  - name: kube-proxy
+  - name: eks-pod-identity-agent
+  - name: aws-ebs-csi-driver
+    useDefaultPodIdentityAssociations: true
+  - name: metrics-server
+
+managedNodeGroups:
+  - name: general
+    instanceType: m7i-flex.large          # 2 vCPU, 8 GiB
+    amiFamily: AmazonLinux2023
+    desiredCapacity: 2
+    minSize: 2
+    maxSize: 3                            # the Cluster Autoscaler may add 1 more node (fits a new account's 8-vCPU EC2 quota)
+    volumeSize: 30
+    labels:
+      workload: general
+
+cloudWatch:
+  clusterLogging:
+    enableTypes: ["api", "audit", "authenticator"]
+    logRetentionInDays: 1

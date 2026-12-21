@@ -1,0 +1,39 @@
+# Checkout API (Node.js), keeps checkout sessions in Redis
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: shop-checkout
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: public.ecr.aws/aws-containers
+    chart: retail-store-sample-checkout-chart
+    targetRevision: 1.6.3
+    helm:
+      releaseName: checkout
+      valuesObject:
+        fullnameOverride: checkout
+        replicaCount: 2                                     # two copies, spread over two zones
+        resources: {requests: {cpu: 100m}}                  # small CPU request; memory stays as the chart sets it
+        podDisruptionBudget: {enabled: true, minAvailable: 1, maxUnavailable: 0}   # this chart skips a 0, so only minAvailable is used
+        topologySpreadConstraints:
+          - maxSkew: 1
+            topologyKey: topology.kubernetes.io/zone
+            whenUnsatisfiable: ScheduleAnyway
+            labelSelector:
+              matchLabels: {app.kubernetes.io/instance: checkout, app.kubernetes.io/component: service}
+        app:
+          persistence: {provider: redis}
+          endpoints: {orders: "http://orders:80"}
+        redis:
+          create: true
+          image: {repository: public.ecr.aws/docker/library/redis, tag: "6.0-alpine"}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: shop
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+    retry:
+      limit: 10
+      backoff: {duration: 20s, factor: 2, maxDuration: 3m}

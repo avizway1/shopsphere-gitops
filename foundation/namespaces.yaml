@@ -1,0 +1,17 @@
+# One namespace per team. Pod Security Standards are enforced on each one.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: storefront                                  # frontend team
+  labels:
+    team: frontend
+    pod-security.kubernetes.io/enforce: restricted  # the strictest level
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: shop                                        # backend team: APIs and their databases
+  labels:
+    team: backend
+    pod-security.kubernetes.io/enforce: baseline    # databases need a little more freedom
+    pod-security.kubernetes.io/warn: restricted     # ...but warn about anything not "restricted"

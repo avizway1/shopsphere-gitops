@@ -1,0 +1,9 @@
+# Where the UI finds the backend APIs (in the "shop" namespace)
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: ui-config}
+data:
+  RETAIL_UI_ENDPOINTS_CATALOG: http://catalog.shop.svc:80
+  RETAIL_UI_ENDPOINTS_CARTS: http://carts.shop.svc:80
+  RETAIL_UI_ENDPOINTS_CHECKOUT: http://checkout.shop.svc:80
+  RETAIL_UI_ENDPOINTS_ORDERS: http://orders.shop.svc:80

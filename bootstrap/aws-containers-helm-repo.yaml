@@ -1,0 +1,13 @@
+# Tells Argo CD that the shop's Helm charts live in a public OCI registry (Amazon ECR Public)
+apiVersion: v1
+kind: Secret
+metadata:
+  name: aws-containers-charts
+  namespace: argocd
+  labels:
+    argocd.argoproj.io/secret-type: repository
+stringData:
+  name: aws-containers
+  type: helm
+  url: public.ecr.aws/aws-containers
+  enableOCI: "true"

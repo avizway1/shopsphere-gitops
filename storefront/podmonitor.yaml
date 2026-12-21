@@ -1,0 +1,9 @@
+# Ask Prometheus to collect the UI's own metrics (requests, response times, JVM)
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata: {name: ui}
+spec:
+  selector:
+    matchLabels: {app: ui}
+  podMetricsEndpoints:
+    - {port: http, path: /actuator/prometheus, interval: 15s}

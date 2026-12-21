@@ -1,0 +1,73 @@
+# The storefront UI. A Rollout is a Deployment that releases new versions as a canary.
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: ui
+spec:
+  # no "replicas:" here: the HPA owns the replica count
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels: {app: ui}
+  progressDeadlineSeconds: 180     # a new version must become healthy within 3 minutes...
+  progressDeadlineAbort: true      # ...or the rollout is aborted and shoppers stay on the old version
+  strategy:
+    canary:
+      steps:
+        - setWeight: 25            # 1 in 4 Pods runs the new version
+        - pause: {}                # wait for a human to approve: kubectl argo rollouts promote ui -n storefront
+        - setWeight: 50
+        - pause: {duration: 30s}
+        # then 100%
+  template:
+    metadata:
+      labels: {app: ui}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+        seccompProfile: {type: RuntimeDefault}
+      terminationGracePeriodSeconds: 45
+      topologySpreadConstraints:   # spread the Pods across both availability zones
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: {app: ui}
+      containers:
+        - name: ui
+          image: public.ecr.aws/aws-containers/retail-store-sample-ui:1.6.3
+          ports:
+            - {name: http, containerPort: 8080}
+          env:
+            - name: RETAIL_UI_THEME
+              value: default                 # try: green, orange or teal
+            - name: JAVA_OPTS
+              value: -XX:MaxRAMPercentage=75.0 -Djava.security.egd=file:/dev/urandom
+          envFrom:
+            - configMapRef: {name: ui-config}
+          resources:
+            requests: {cpu: 200m, memory: 512Mi}
+            limits: {memory: 768Mi}
+          startupProbe:                      # Java needs time to start: up to 2 minutes
+            httpGet: {path: /actuator/health/liveness, port: 8080}
+            periodSeconds: 5
+            failureThreshold: 24
+          readinessProbe:                    # only send shoppers to Pods that are ready
+            httpGet: {path: /actuator/health/readiness, port: 8080}
+            periodSeconds: 5
+          livenessProbe:                     # restart a Pod that hangs
+            httpGet: {path: /actuator/health/liveness, port: 8080}
+            periodSeconds: 10
+            failureThreshold: 3
+          lifecycle:
+            preStop:
+              sleep: {seconds: 15}           # keep serving while the load balancer stops sending traffic
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: tmp, emptyDir: {}}

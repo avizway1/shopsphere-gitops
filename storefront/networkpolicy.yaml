@@ -1,0 +1,16 @@
+# Only the UI accepts traffic in this namespace, and only on its web port
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: default-deny-ingress}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: allow-web-to-ui}
+spec:
+  podSelector:
+    matchLabels: {app: ui}
+  ingress:
+    - ports: [{port: 8080}]      # from anywhere: the load balancer, the load test and Prometheus

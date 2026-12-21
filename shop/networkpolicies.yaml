@@ -1,0 +1,86 @@
+# Zero trust inside the shop: block everything, then open only the paths the app needs.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: default-deny-ingress, namespace: shop}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+---
+# The storefront (UI) may call the four APIs
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: allow-storefront-to-apis, namespace: shop}
+spec:
+  podSelector:
+    matchExpressions:
+      - {key: app.kubernetes.io/component, operator: In, values: [service]}
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: storefront}
+      ports: [{port: 8080}]
+---
+# Checkout places orders
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: allow-checkout-to-orders, namespace: shop}
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/instance: orders, app.kubernetes.io/component: service}
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {app.kubernetes.io/instance: checkout, app.kubernetes.io/component: service}
+      ports: [{port: 8080}]
+---
+# Each database accepts connections only from its own service (and the backup job)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: allow-catalog-to-mysql, namespace: shop}
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/instance: catalog, app.kubernetes.io/component: mysql}
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {app.kubernetes.io/instance: catalog, app.kubernetes.io/component: service}
+        - podSelector:
+            matchLabels: {app: catalog-backup}
+      ports: [{port: 3306}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: allow-orders-to-postgresql, namespace: shop}
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/instance: orders, app.kubernetes.io/component: postgresql}
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {app.kubernetes.io/instance: orders, app.kubernetes.io/component: service}
+      ports: [{port: 5432}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: allow-checkout-to-redis, namespace: shop}
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/instance: checkout, app.kubernetes.io/component: redis}
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {app.kubernetes.io/instance: checkout, app.kubernetes.io/component: service}
+      ports: [{port: 6379}]
+---
+# Prometheus may scrape metrics from every API
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: allow-monitoring, namespace: shop}
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/component: service}
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: monitoring}
+      ports: [{port: 8080}]

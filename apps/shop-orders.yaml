@@ -1,0 +1,40 @@
+# Orders API (Java) with its PostgreSQL database on an EBS volume
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: shop-orders
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: public.ecr.aws/aws-containers
+    chart: retail-store-sample-orders-chart
+    targetRevision: 1.6.3
+    helm:
+      releaseName: orders
+      valuesObject:
+        fullnameOverride: orders
+        replicaCount: 2                                     # two copies, spread over two zones
+        resources: {requests: {cpu: 100m}}                  # small CPU request; memory stays as the chart sets it
+        podDisruptionBudget: {enabled: true, minAvailable: 1, maxUnavailable: 0}   # this chart skips a 0, so only minAvailable is used
+        topologySpreadConstraints:
+          - maxSkew: 1
+            topologyKey: topology.kubernetes.io/zone
+            whenUnsatisfiable: ScheduleAnyway
+            labelSelector:
+              matchLabels: {app.kubernetes.io/instance: orders, app.kubernetes.io/component: service}
+        app:
+          persistence:
+            provider: postgres
+            secret: {create: false, name: orders-db}
+        postgresql:
+          create: true
+          persistentVolume: {enabled: true, size: 5Gi, storageClass: gp3}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: shop
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+    retry:
+      limit: 10
+      backoff: {duration: 20s, factor: 2, maxDuration: 3m}

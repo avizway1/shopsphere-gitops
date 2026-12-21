@@ -1,0 +1,13 @@
+# Black Friday: add UI Pods when average CPU goes above 50% of the request
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: {name: ui}
+spec:
+  scaleTargetRef: {apiVersion: argoproj.io/v1alpha1, kind: Rollout, name: ui}
+  minReplicas: 2
+  maxReplicas: 8
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: {type: Utilization, averageUtilization: 50}
